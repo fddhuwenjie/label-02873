@@ -146,6 +146,10 @@ docker-compose up --build -d
 docker-compose logs -f backend
 ```
 
+部署成功后访问地址：
+- 后端 API：http://localhost:5001
+- 健康检查：http://localhost:5001/health
+
 ## 运行测试
 
 ```bash
