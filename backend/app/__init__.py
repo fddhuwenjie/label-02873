@@ -51,6 +51,23 @@ def create_app():
     def health():
         return {'status': 'healthy'}
     
+    # 根路径欢迎页面
+    @app.route('/')
+    def index():
+        return jsonify({
+            'name': '学生成绩管理系统 API',
+            'version': '1.0.0',
+            'endpoints': {
+                'health': '/health',
+                'auth': '/api/auth',
+                'students': '/api/students',
+                'courses': '/api/courses',
+                'grades': '/api/grades',
+                'statistics': '/api/statistics'
+            },
+            'docs': '查看 API.md 获取完整文档'
+        })
+    
     app.logger.info('应用初始化完成')
     return app
 

@@ -63,7 +63,7 @@ python init_db.py
 python run.py
 ```
 
-服务启动后访问：http://localhost:5000
+服务启动后访问：http://localhost:5001
 
 ---
 
@@ -310,7 +310,7 @@ gunicorn -w 4 -b 0.0.0.0:5000 "app:create_app()"
 
 ```bash
 # 健康检查
-curl http://localhost:5000/health
+curl http://localhost:5001/health
 # 响应: {"status": "healthy"}
 ```
 
@@ -372,22 +372,22 @@ python -m pytest tests/ --cov=app --cov-report=html
 
 ```bash
 # 1. 登录获取 Token
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5001/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "admin123"}'
 
 # 保存返回的 token
 
 # 2. 获取学生列表
-curl -X GET "http://localhost:5000/api/students?page=1&per_page=10" \
+curl -X GET "http://localhost:5001/api/students?page=1&per_page=10" \
   -H "Authorization: Bearer <你的token>"
 
 # 3. 获取课程列表
-curl -X GET "http://localhost:5000/api/courses?page=1" \
+curl -X GET "http://localhost:5001/api/courses?page=1" \
   -H "Authorization: Bearer <你的token>"
 
 # 4. 获取统计数据
-curl -X GET http://localhost:5000/api/statistics/overview \
+curl -X GET http://localhost:5001/api/statistics/overview \
   -H "Authorization: Bearer <你的token>"
 ```
 
@@ -396,7 +396,7 @@ curl -X GET http://localhost:5000/api/statistics/overview \
 ```python
 import requests
 
-BASE_URL = "http://localhost:5000/api"
+BASE_URL = "http://localhost:5001/api"
 
 # 登录
 response = requests.post(f"{BASE_URL}/auth/login", json={

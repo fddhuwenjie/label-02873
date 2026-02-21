@@ -44,7 +44,7 @@ python init_db.py
 python run.py
 ```
 
-服务启动后访问：http://localhost:5000
+服务启动后访问：http://localhost:5001
 
 ### 数据库配置
 
@@ -95,16 +95,16 @@ export DATABASE_URL="mysql+pymysql://user:pass@host:3306/dbname"
 
 ```bash
 # 登录
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5001/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "admin123"}'
 
 # 获取学生列表（需要 token）
-curl -X GET http://localhost:5000/api/students \
+curl -X GET http://localhost:5001/api/students \
   -H "Authorization: Bearer <token>"
 
 # 健康检查
-curl http://localhost:5000/health
+curl http://localhost:5001/health
 ```
 
 ## 文档

@@ -2,7 +2,7 @@
 
 ## 基础信息
 
-- Base URL: `http://localhost:5000/api`
+- Base URL: `http://localhost:5001/api`
 - 认证方式: JWT Bearer Token
 - Content-Type: `application/json`
 
@@ -102,7 +102,7 @@ Token 通过登录接口获取，有效期 24 小时。
 
 **curl 示例**:
 ```bash
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5001/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "admin123"}'
 ```
@@ -268,7 +268,7 @@ curl -X POST http://localhost:5000/api/auth/login \
 
 **curl 示例**:
 ```bash
-curl -X GET "http://localhost:5000/api/students?page=1&per_page=10&keyword=张" \
+curl -X GET "http://localhost:5001/api/students?page=1&per_page=10&keyword=张" \
   -H "Authorization: Bearer <token>"
 ```
 
