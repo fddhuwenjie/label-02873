@@ -42,6 +42,19 @@ services:
     networks:
       - student-network
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: student-frontend
+    restart: always
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - student-network
+
 volumes:
   mysql_data:
 

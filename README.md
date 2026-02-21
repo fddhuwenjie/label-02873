@@ -147,6 +147,7 @@ docker-compose logs -f backend
 ```
 
 部署成功后访问地址：
+- 前端界面：http://localhost:8080
 - 后端 API：http://localhost:5001
 - 健康检查：http://localhost:5001/health
 

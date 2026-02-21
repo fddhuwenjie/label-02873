@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生成绩管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus/dist/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/element-plus/dist/index.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@element-plus/icons-vue"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 登录页面 -->
+        <div v-if="!isLoggedIn" class="login-container">
+            <div class="login-box">
+                <h2>学生成绩管理系统</h2>
+                <el-form :model="loginForm" :rules="loginRules" ref="loginFormRef">
+                    <el-form-item prop="username">
+                        <el-input v-model="loginForm.username" placeholder="用户名" prefix-icon="User"></el-input>
+                    </el-form-item>
+                    <el-form-item prop="password">
+                        <el-input v-model="loginForm.password" type="password" placeholder="密码" prefix-icon="Lock" @keyup.enter="handleLogin"></el-input>
+                    </el-form-item>
+                    <el-form-item>
+                        <el-button type="primary" @click="handleLogin" :loading="loginLoading" style="width: 100%">登录</el-button>
+                    </el-form-item>
+                </el-form>
+            </div>
+        </div>
+
+        <!-- 主界面 -->
+        <div v-else class="main-container">
+            <!-- 侧边栏 -->
+            <div class="sidebar">
+                <div class="logo">
+                    <span>📚 学生成绩管理系统</span>
+                </div>
+                <el-menu :default-active="activeMenu" @select="handleMenuSelect" background-color="#304156" text-color="#bfcbd9" active-text-color="#409EFF">
+                    <el-menu-item index="dashboard"><el-icon><DataAnalysis /></el-icon>首页</el-menu-item>
+                    <el-menu-item index="students"><el-icon><User /></el-icon>学生管理</el-menu-item>
+                    <el-menu-item index="courses"><el-icon><Reading /></el-icon>课程管理</el-menu-item>
+                    <el-menu-item index="grades"><el-icon><Document /></el-icon>成绩管理</el-menu-item>
+                    <el-menu-item index="statistics"><el-icon><TrendCharts /></el-icon>统计分析</el-menu-item>
+                </el-menu>
+            </div>
+
+            <!-- 主内容区 -->
+            <div class="main-content">
+                <!-- 顶部栏 -->
+                <div class="header">
+                    <span>{{ menuTitles[activeMenu] }}</span>
+                    <div class="user-info">
+                        <span>{{ currentUser.username }}</span>
+                        <el-button type="danger" size="small" @click="handleLogout">退出</el-button>
+                    </div>
+                </div>
+
+                <!-- 内容区 -->
+                <div class="content">
+                    <!-- 首页仪表盘 -->
+                    <div v-show="activeMenu === 'dashboard'" class="dashboard">
+                        <div class="stat-cards">
+                            <div class="stat-card blue"><div class="stat-icon">👨‍🎓</div><div class="stat-info"><div class="stat-value">{{ stats.studentCount }}</div><div class="stat-label">学生总数</div></div></div>
+                            <div class="stat-card green"><div class="stat-icon">📖</div><div class="stat-info"><div class="stat-value">{{ stats.courseCount }}</div><div class="stat-label">课程总数</div></div></div>
+                            <div class="stat-card orange"><div class="stat-icon">📝</div><div class="stat-info"><div class="stat-value">{{ stats.gradeCount }}</div><div class="stat-label">成绩记录</div></div></div>
+                            <div class="stat-card red"><div class="stat-icon">📊</div><div class="stat-info"><div class="stat-value">{{ stats.avgScore }}</div><div class="stat-label">平均分</div></div></div>
+                        </div>
+                        <div class="charts-row">
+                            <div class="chart-container"><h3>成绩分布</h3><div id="gradeDistChart" style="height: 300px;"></div></div>
+                            <div class="chart-container"><h3>课程平均分</h3><div id="courseAvgChart" style="height: 300px;"></div></div>
+                        </div>
+                        <div class="top-students">
+                            <h3>学生成绩排名 TOP 10</h3>
+                            <el-table :data="topStudents" stripe>
+                                <el-table-column type="index" label="排名" width="80"></el-table-column>
+                                <el-table-column prop="name" label="姓名"></el-table-column>
+                                <el-table-column prop="student_no" label="学号"></el-table-column>
+                                <el-table-column prop="major" label="专业"></el-table-column>
+                                <el-table-column prop="avg_score" label="平均分"><template #default="scope"><span :class="getScoreClass(scope.row.avg_score)">{{ scope.row.avg_score }}</span></template></el-table-column>
+                            </el-table>
+                        </div>
+                    </div>
+
+                    <!-- 学生管理 -->
+                    <div v-show="activeMenu === 'students'">
+                        <div class="toolbar">
+                            <el-input v-model="studentSearch" placeholder="搜索学生" style="width: 200px" @input="searchStudents"></el-input>
+                            <el-button type="primary" @click="showStudentDialog()">添加学生</el-button>
+                        </div>
+                        <el-table :data="students" stripe v-loading="loading">
+                            <el-table-column prop="student_no" label="学号" width="120"></el-table-column>
+                            <el-table-column prop="name" label="姓名" width="100"></el-table-column>
+                            <el-table-column prop="gender" label="性别" width="80"></el-table-column>
+                            <el-table-column prop="birth_date" label="出生日期" width="120"></el-table-column>
+                            <el-table-column prop="major" label="专业"></el-table-column>
+                            <el-table-column prop="class_name" label="班级" width="120"></el-table-column>
+                            <el-table-column prop="phone" label="电话" width="130"></el-table-column>
+                            <el-table-column prop="email" label="邮箱"></el-table-column>
+                            <el-table-column label="操作" width="150" fixed="right">
+                                <template #default="scope">
+                                    <el-button size="small" @click="showStudentDialog(scope.row)">编辑</el-button>
+                                    <el-button size="small" type="danger" @click="deleteStudent(scope.row.id)">删除</el-button>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                        <el-pagination @current-change="handleStudentPageChange" :current-page="studentPage" :page-size="10" :total="studentTotal" layout="total, prev, pager, next"></el-pagination>
+                    </div>
+
+                    <!-- 课程管理 -->
+                    <div v-show="activeMenu === 'courses'">
+                        <div class="toolbar">
+                            <el-button type="primary" @click="showCourseDialog()">添加课程</el-button>
+                        </div>
+                        <el-table :data="courses" stripe v-loading="loading">
+                            <el-table-column prop="course_no" label="课程编号" width="120"></el-table-column>
+                            <el-table-column prop="name" label="课程名称"></el-table-column>
+                            <el-table-column prop="credit" label="学分" width="80"></el-table-column>
+                            <el-table-column prop="hours" label="学时" width="80"></el-table-column>
+                            <el-table-column prop="teacher" label="授课教师" width="120"></el-table-column>
+                            <el-table-column prop="description" label="描述"></el-table-column>
+                            <el-table-column label="操作" width="150" fixed="right">
+                                <template #default="scope">
+                                    <el-button size="small" @click="showCourseDialog(scope.row)">编辑</el-button>
+                                    <el-button size="small" type="danger" @click="deleteCourse(scope.row.id)">删除</el-button>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                    </div>
+
+                    <!-- 成绩管理 -->
+                    <div v-show="activeMenu === 'grades'">
+                        <div class="toolbar">
+                            <el-select v-model="gradeFilter.student_id" placeholder="选择学生" clearable style="width: 150px" @change="loadGrades">
+                                <el-option v-for="s in allStudents" :key="s.id" :label="s.name" :value="s.id"></el-option>
+                            </el-select>
+                            <el-select v-model="gradeFilter.course_id" placeholder="选择课程" clearable style="width: 150px" @change="loadGrades">
+                                <el-option v-for="c in allCourses" :key="c.id" :label="c.name" :value="c.id"></el-option>
+                            </el-select>
+                            <el-button type="primary" @click="showGradeDialog()">添加成绩</el-button>
+                        </div>
+                        <el-table :data="grades" stripe v-loading="loading">
+                            <el-table-column prop="student_name" label="学生姓名" width="120"></el-table-column>
+                            <el-table-column prop="student_no" label="学号" width="120"></el-table-column>
+                            <el-table-column prop="course_name" label="课程名称"></el-table-column>
+                            <el-table-column prop="score" label="成绩" width="100"><template #default="scope"><span :class="getScoreClass(scope.row.score)">{{ scope.row.score }}</span></template></el-table-column>
+                            <el-table-column prop="semester" label="学期" width="120"></el-table-column>
+                            <el-table-column prop="exam_date" label="考试日期" width="120"></el-table-column>
+                            <el-table-column label="操作" width="150" fixed="right">
+                                <template #default="scope">
+                                    <el-button size="small" @click="showGradeDialog(scope.row)">编辑</el-button>
+                                    <el-button size="small" type="danger" @click="deleteGrade(scope.row.id)">删除</el-button>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                    </div>
+
+                    <!-- 统计分析 -->
+                    <div v-show="activeMenu === 'statistics'">
+                        <div class="stats-container">
+                            <div class="chart-container full-width"><h3>各课程成绩分布</h3><div id="courseStatsChart" style="height: 400px;"></div></div>
+                            <div class="chart-container full-width"><h3>各专业平均分对比</h3><div id="majorStatsChart" style="height: 400px;"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 学生对话框 -->
+        <el-dialog v-model="studentDialogVisible" :title="studentForm.id ? '编辑学生' : '添加学生'" width="500px">
+            <el-form :model="studentForm" :rules="studentRules" ref="studentFormRef" label-width="80px">
+                <el-form-item label="学号" prop="student_no"><el-input v-model="studentForm.student_no"></el-input></el-form-item>
+                <el-form-item label="姓名" prop="name"><el-input v-model="studentForm.name"></el-input></el-form-item>
+                <el-form-item label="性别" prop="gender"><el-select v-model="studentForm.gender" style="width: 100%"><el-option label="男" value="男"></el-option><el-option label="女" value="女"></el-option></el-select></el-form-item>
+                <el-form-item label="出生日期" prop="birth_date"><el-date-picker v-model="studentForm.birth_date" type="date" value-format="YYYY-MM-DD" style="width: 100%"></el-date-picker></el-form-item>
+                <el-form-item label="专业" prop="major"><el-select v-model="studentForm.major" style="width: 100%" filterable allow-create><el-option v-for="m in majors" :key="m" :label="m" :value="m"></el-option></el-select></el-form-item>
+                <el-form-item label="班级" prop="class_name"><el-input v-model="studentForm.class_name"></el-input></el-form-item>
+                <el-form-item label="电话" prop="phone"><el-input v-model="studentForm.phone"></el-input></el-form-item>
+                <el-form-item label="邮箱" prop="email"><el-input v-model="studentForm.email"></el-input></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="studentDialogVisible = false">取消</el-button><el-button type="primary" @click="saveStudent">保存</el-button></template>
+        </el-dialog>
+
+        <!-- 课程对话框 -->
+        <el-dialog v-model="courseDialogVisible" :title="courseForm.id ? '编辑课程' : '添加课程'" width="500px">
+            <el-form :model="courseForm" :rules="courseRules" ref="courseFormRef" label-width="80px">
+                <el-form-item label="课程编号" prop="course_no"><el-input v-model="courseForm.course_no"></el-input></el-form-item>
+                <el-form-item label="课程名称" prop="name"><el-input v-model="courseForm.name"></el-input></el-form-item>
+                <el-form-item label="学分" prop="credit"><el-input-number v-model="courseForm.credit" :min="0.5" :max="10" :step="0.5"></el-input-number></el-form-item>
+                <el-form-item label="学时" prop="hours"><el-input-number v-model="courseForm.hours" :min="8" :max="200" :step="8"></el-input-number></el-form-item>
+                <el-form-item label="授课教师" prop="teacher"><el-input v-model="courseForm.teacher"></el-input></el-form-item>
+                <el-form-item label="描述"><el-input v-model="courseForm.description" type="textarea" rows="3"></el-input></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="courseDialogVisible = false">取消</el-button><el-button type="primary" @click="saveCourse">保存</el-button></template>
+        </el-dialog>
+
+        <!-- 成绩对话框 -->
+        <el-dialog v-model="gradeDialogVisible" :title="gradeForm.id ? '编辑成绩' : '添加成绩'" width="500px">
+            <el-form :model="gradeForm" :rules="gradeRules" ref="gradeFormRef" label-width="80px">
+                <el-form-item label="学生" prop="student_id"><el-select v-model="gradeForm.student_id" style="width: 100%" filterable><el-option v-for="s in allStudents" :key="s.id" :label="`${s.name} (${s.student_no})`" :value="s.id"></el-option></el-select></el-form-item>
+                <el-form-item label="课程" prop="course_id"><el-select v-model="gradeForm.course_id" style="width: 100%" filterable><el-option v-for="c in allCourses" :key="c.id" :label="c.name" :value="c.id"></el-option></el-select></el-form-item>
+                <el-form-item label="成绩" prop="score"><el-input-number v-model="gradeForm.score" :min="0" :max="100" :precision="1"></el-input-number></el-form-item>
+                <el-form-item label="学期" prop="semester"><el-input v-model="gradeForm.semester" placeholder="如: 2024-2025-1"></el-input></el-form-item>
+                <el-form-item label="考试日期" prop="exam_date"><el-date-picker v-model="gradeForm.exam_date" type="date" value-format="YYYY-MM-DD" style="width: 100%"></el-date-picker></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="gradeDialogVisible = false">取消</el-button><el-button type="primary" @click="saveGrade">保存</el-button></template>
+        </el-dialog>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
