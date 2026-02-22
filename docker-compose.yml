@@ -44,7 +44,7 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: ./frontend-admin
       dockerfile: Dockerfile
     container_name: student-frontend
     restart: always

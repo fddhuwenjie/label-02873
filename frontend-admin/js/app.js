@@ -1,20 +1,27 @@
 const API_BASE = 'http://localhost:5001/api';
 
-const { createApp, ref, reactive, onMounted, nextTick, watch } = Vue;
+const { createApp, ref, reactive, onMounted, nextTick, shallowRef } = Vue;
 
 const app = createApp({
     setup() {
-        // 状态
         const isLoggedIn = ref(false);
         const currentUser = ref({});
         const activeMenu = ref('dashboard');
         const loading = ref(false);
         const loginLoading = ref(false);
 
-        // 菜单标题
-        const menuTitles = { dashboard: '首页', students: '学生管理', courses: '课程管理', grades: '成绩管理', statistics: '统计分析' };
+        // 图标
+        const UserIcon = shallowRef(ElementPlusIconsVue.User);
+        const LockIcon = shallowRef(ElementPlusIconsVue.Lock);
 
-        // 登录表单
+        const menuTitles = { 
+            dashboard: '首页', 
+            students: '学生管理', 
+            courses: '课程管理', 
+            grades: '成绩管理', 
+            statistics: '统计分析' 
+        };
+
         const loginForm = reactive({ username: '', password: '' });
         const loginRules = {
             username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
@@ -22,7 +29,6 @@ const app = createApp({
         };
         const loginFormRef = ref(null);
 
-        // 数据
         const stats = reactive({ studentCount: 0, courseCount: 0, gradeCount: 0, avgScore: 0 });
         const topStudents = ref([]);
         const students = ref([]);
@@ -34,10 +40,8 @@ const app = createApp({
         const allStudents = ref([]);
         const allCourses = ref([]);
 
-        // 专业列表
         const majors = ['计算机科学与技术', '软件工程', '信息安全', '人工智能', '数据科学', '网络工程', '物联网工程', '电子信息工程'];
 
-        // 学生表单
         const studentDialogVisible = ref(false);
         const studentForm = reactive({ id: null, student_no: '', name: '', gender: '男', birth_date: '', major: '', class_name: '', phone: '', email: '' });
         const studentFormRef = ref(null);
@@ -58,7 +62,6 @@ const app = createApp({
             email: [{ validator: emailValidator, trigger: 'blur' }]
         };
 
-        // 课程表单
         const courseDialogVisible = ref(false);
         const courseForm = reactive({ id: null, course_no: '', name: '', credit: 3, hours: 48, teacher: '', description: '' });
         const courseFormRef = ref(null);
@@ -68,7 +71,6 @@ const app = createApp({
             credit: [{ required: true, message: '请输入学分', trigger: 'blur' }]
         };
 
-        // 成绩表单
         const gradeDialogVisible = ref(false);
         const gradeForm = reactive({ id: null, student_id: null, course_id: null, score: 0, semester: '', exam_date: '' });
         const gradeFormRef = ref(null);
@@ -79,27 +81,29 @@ const app = createApp({
             score: [{ required: true, message: '请输入成绩', trigger: 'blur' }]
         };
 
-        // API 请求
         const api = axios.create({ baseURL: API_BASE });
         api.interceptors.request.use(config => {
             const token = localStorage.getItem('token');
-            if (token) config.headers.Authorization = `Bearer ${token}`;
+            if (token) config.headers.Authorization = 'Bearer ' + token;
             return config;
         });
-        api.interceptors.response.use(res => res, err => {
-            if (err.response?.status === 401) { handleLogout(); }
-            return Promise.reject(err);
-        });
+        api.interceptors.response.use(
+            res => res,
+            err => {
+                if (err.response && err.response.status === 401) { handleLogout(); }
+                return Promise.reject(err);
+            }
+        );
 
-        // 登录
         const handleLogin = async () => {
             try {
                 await loginFormRef.value.validate();
                 loginLoading.value = true;
                 const res = await api.post('/auth/login', loginForm);
-                localStorage.setItem('token', res.data.access_token);
-                currentUser.value = res.data.user;
+                localStorage.setItem('token', res.data.data.token);
+                currentUser.value = res.data.data.user;
                 isLoggedIn.value = true;
+                await nextTick();
                 loadDashboard();
             } catch (e) {
                 if (e.response) ElementPlus.ElMessage.error(e.response.data.message || '登录失败');
@@ -108,27 +112,25 @@ const app = createApp({
             }
         };
 
-        // 登出
         const handleLogout = () => {
             localStorage.removeItem('token');
             isLoggedIn.value = false;
             currentUser.value = {};
         };
 
-        // 检查登录状态
         const checkAuth = async () => {
             const token = localStorage.getItem('token');
             if (token) {
                 try {
-                    const res = await api.get('/auth/me');
-                    currentUser.value = res.data;
+                    const res = await api.get('/auth/profile');
+                    currentUser.value = res.data.data;
                     isLoggedIn.value = true;
+                    await nextTick();
                     loadDashboard();
-                } catch { handleLogout(); }
+                } catch (e) { handleLogout(); }
             }
         };
 
-        // 菜单切换
         const handleMenuSelect = (index) => {
             activeMenu.value = index;
             if (index === 'dashboard') loadDashboard();
@@ -138,51 +140,53 @@ const app = createApp({
             else if (index === 'statistics') loadStatistics();
         };
 
-        // 加载仪表盘
         const loadDashboard = async () => {
             try {
-                const [overview, dist, courseAvg, ranking] = await Promise.all([
+                const [overview, dist, courseStats, ranking] = await Promise.all([
                     api.get('/statistics/overview'),
-                    api.get('/statistics/grade-distribution'),
-                    api.get('/statistics/course-average'),
+                    api.get('/statistics/score-distribution'),
+                    api.get('/statistics/course-statistics'),
                     api.get('/statistics/student-ranking?limit=10')
                 ]);
-                stats.studentCount = overview.data.student_count;
-                stats.courseCount = overview.data.course_count;
-                stats.gradeCount = overview.data.grade_count;
-                stats.avgScore = overview.data.average_score?.toFixed(2) || 0;
-                topStudents.value = ranking.data;
+                stats.studentCount = overview.data.data.student_count;
+                stats.courseCount = overview.data.data.course_count;
+                stats.gradeCount = overview.data.data.grade_count;
+                stats.avgScore = overview.data.data.avg_score || 0;
+                topStudents.value = ranking.data.data;
                 await nextTick();
-                renderGradeDistChart(dist.data);
-                renderCourseAvgChart(courseAvg.data);
+                renderGradeDistChart(dist.data.data);
+                renderCourseAvgChart(courseStats.data.data);
             } catch (e) { console.error(e); }
         };
 
-        // 渲染成绩分布图
         const renderGradeDistChart = (data) => {
-            const chart = echarts.init(document.getElementById('gradeDistChart'));
+            const el = document.getElementById('gradeDistChart');
+            if (!el) return;
+            const chart = echarts.init(el);
             const pieData = [
-                { value: data.excellent || 0, name: '优秀(90-100)', itemStyle: { color: '#67C23A' } },
-                { value: data.good || 0, name: '良好(80-89)', itemStyle: { color: '#409EFF' } },
-                { value: data.medium || 0, name: '中等(70-79)', itemStyle: { color: '#E6A23C' } },
-                { value: data.pass || 0, name: '及格(60-69)', itemStyle: { color: '#909399' } },
-                { value: data.fail || 0, name: '不及格(<60)', itemStyle: { color: '#F56C6C' } }
+                { value: data['优秀(90-100)'] || 0, name: '优秀(90-100)', itemStyle: { color: '#67C23A' } },
+                { value: data['良好(80-89)'] || 0, name: '良好(80-89)', itemStyle: { color: '#409EFF' } },
+                { value: data['中等(70-79)'] || 0, name: '中等(70-79)', itemStyle: { color: '#E6A23C' } },
+                { value: data['及格(60-69)'] || 0, name: '及格(60-69)', itemStyle: { color: '#909399' } },
+                { value: data['不及格(<60)'] || 0, name: '不及格(<60)', itemStyle: { color: '#F56C6C' } }
             ];
             chart.setOption({
-                tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+                tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
                 legend: { bottom: 0 },
                 series: [{ type: 'pie', radius: ['40%', '70%'], data: pieData, label: { show: false } }]
             });
         };
 
-        // 渲染课程平均分图
         const renderCourseAvgChart = (data) => {
-            const chart = echarts.init(document.getElementById('courseAvgChart'));
+            const el = document.getElementById('courseAvgChart');
+            if (!el) return;
+            const chart = echarts.init(el);
             chart.setOption({
                 tooltip: { trigger: 'axis' },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
                 xAxis: { type: 'value', max: 100 },
                 yAxis: { type: 'category', data: data.map(d => d.course_name) },
-                series: [{ type: 'bar', data: data.map(d => d.avg_score?.toFixed(1)), itemStyle: { color: '#409EFF' } }]
+                series: [{ type: 'bar', data: data.map(d => d.avg_score || 0), itemStyle: { color: '#409EFF', borderRadius: [0, 4, 4, 0] } }]
             });
         };
 
@@ -191,8 +195,8 @@ const app = createApp({
             loading.value = true;
             try {
                 const res = await api.get('/students', { params: { page: studentPage.value, per_page: 10, search: studentSearch.value } });
-                students.value = res.data.items;
-                studentTotal.value = res.data.total;
+                students.value = res.data.data.items;
+                studentTotal.value = res.data.data.total;
             } finally { loading.value = false; }
         };
         const searchStudents = () => { studentPage.value = 1; loadStudents(); };
@@ -205,7 +209,7 @@ const app = createApp({
         const saveStudent = async () => {
             try {
                 await studentFormRef.value.validate();
-                if (studentForm.id) await api.put(`/students/${studentForm.id}`, studentForm);
+                if (studentForm.id) await api.put('/students/' + studentForm.id, studentForm);
                 else await api.post('/students', studentForm);
                 studentDialogVisible.value = false;
                 loadStudents();
@@ -216,11 +220,19 @@ const app = createApp({
         };
         const deleteStudent = async (id) => {
             try {
-                await ElementPlus.ElMessageBox.confirm('确定删除该学生?', '提示', { type: 'warning' });
-                await api.delete(`/students/${id}`);
+                await ElementPlus.ElMessageBox.confirm('确定要删除该学生吗？删除后无法恢复。', '删除确认', { 
+                    confirmButtonText: '确定删除',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                });
+                await api.delete('/students/' + id);
                 loadStudents();
                 ElementPlus.ElMessage.success('删除成功');
-            } catch {}
+            } catch (e) {
+                if (e !== 'cancel' && e.response) {
+                    ElementPlus.ElMessage.error(e.response.data.message || '删除失败');
+                }
+            }
         };
 
         // 课程管理
@@ -228,7 +240,7 @@ const app = createApp({
             loading.value = true;
             try {
                 const res = await api.get('/courses');
-                courses.value = res.data.items || res.data;
+                courses.value = res.data.data.items || res.data.data;
             } finally { loading.value = false; }
         };
         const showCourseDialog = (row) => {
@@ -239,7 +251,7 @@ const app = createApp({
         const saveCourse = async () => {
             try {
                 await courseFormRef.value.validate();
-                if (courseForm.id) await api.put(`/courses/${courseForm.id}`, courseForm);
+                if (courseForm.id) await api.put('/courses/' + courseForm.id, courseForm);
                 else await api.post('/courses', courseForm);
                 courseDialogVisible.value = false;
                 loadCourses();
@@ -250,24 +262,42 @@ const app = createApp({
         };
         const deleteCourse = async (id) => {
             try {
-                await ElementPlus.ElMessageBox.confirm('确定删除该课程?', '提示', { type: 'warning' });
-                await api.delete(`/courses/${id}`);
+                await ElementPlus.ElMessageBox.confirm('确定要删除该课程吗？删除后无法恢复。', '删除确认', { 
+                    confirmButtonText: '确定删除',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                });
+                await api.delete('/courses/' + id);
                 loadCourses();
                 ElementPlus.ElMessage.success('删除成功');
-            } catch {}
+            } catch (e) {
+                if (e !== 'cancel' && e.response) {
+                    ElementPlus.ElMessage.error(e.response.data.message || '删除失败');
+                }
+            }
         };
 
         // 成绩管理
-        const loadAllStudents = async () => { const res = await api.get('/students?per_page=1000'); allStudents.value = res.data.items; };
-        const loadAllCourses = async () => { const res = await api.get('/courses'); allCourses.value = res.data.items || res.data; };
+        const loadAllStudents = async () => { 
+            try {
+                const res = await api.get('/students?per_page=1000'); 
+                allStudents.value = res.data.data.items; 
+            } catch(e) { console.error(e); }
+        };
+        const loadAllCourses = async () => { 
+            try {
+                const res = await api.get('/courses'); 
+                allCourses.value = res.data.data.items || res.data.data; 
+            } catch(e) { console.error(e); }
+        };
         const loadGrades = async () => {
             loading.value = true;
             try {
                 const params = {};
                 if (gradeFilter.student_id) params.student_id = gradeFilter.student_id;
                 if (gradeFilter.course_id) params.course_id = gradeFilter.course_id;
-                const res = await api.get('/grades', { params });
-                grades.value = res.data.items || res.data;
+                const res = await api.get('/grades', { params: params });
+                grades.value = res.data.data.items || res.data.data;
             } finally { loading.value = false; }
         };
         const showGradeDialog = (row) => {
@@ -278,7 +308,7 @@ const app = createApp({
         const saveGrade = async () => {
             try {
                 await gradeFormRef.value.validate();
-                if (gradeForm.id) await api.put(`/grades/${gradeForm.id}`, gradeForm);
+                if (gradeForm.id) await api.put('/grades/' + gradeForm.id, gradeForm);
                 else await api.post('/grades', gradeForm);
                 gradeDialogVisible.value = false;
                 loadGrades();
@@ -289,49 +319,76 @@ const app = createApp({
         };
         const deleteGrade = async (id) => {
             try {
-                await ElementPlus.ElMessageBox.confirm('确定删除该成绩?', '提示', { type: 'warning' });
-                await api.delete(`/grades/${id}`);
+                await ElementPlus.ElMessageBox.confirm('确定要删除该成绩记录吗？', '删除确认', { 
+                    confirmButtonText: '确定删除',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                });
+                await api.delete('/grades/' + id);
                 loadGrades();
                 ElementPlus.ElMessage.success('删除成功');
-            } catch {}
+            } catch (e) {
+                if (e !== 'cancel' && e.response) {
+                    ElementPlus.ElMessage.error(e.response.data.message || '删除失败');
+                }
+            }
         };
 
         // 统计分析
         const loadStatistics = async () => {
             try {
-                const [courseStats, majorStats] = await Promise.all([
-                    api.get('/statistics/course-average'),
-                    api.get('/statistics/major-average')
+                const [courseStats, classRanking] = await Promise.all([
+                    api.get('/statistics/course-statistics'),
+                    api.get('/statistics/class-ranking')
                 ]);
                 await nextTick();
-                renderCourseStatsChart(courseStats.data);
-                renderMajorStatsChart(majorStats.data);
+                renderCourseStatsChart(courseStats.data.data);
+                renderClassRankingChart(classRanking.data.data);
             } catch (e) { console.error(e); }
         };
+
         const renderCourseStatsChart = (data) => {
-            const chart = echarts.init(document.getElementById('courseStatsChart'));
+            const el = document.getElementById('courseStatsChart');
+            if (!el) return;
+            const chart = echarts.init(el);
             chart.setOption({
                 tooltip: { trigger: 'axis' },
+                legend: { data: ['平均分', '最高分', '最低分'], top: 0 },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
                 xAxis: { type: 'category', data: data.map(d => d.course_name), axisLabel: { rotate: 30 } },
                 yAxis: { type: 'value', min: 0, max: 100 },
                 series: [
-                    { name: '平均分', type: 'bar', data: data.map(d => d.avg_score?.toFixed(1)), itemStyle: { color: '#409EFF' } },
-                    { name: '最高分', type: 'line', data: data.map(d => d.max_score), itemStyle: { color: '#67C23A' } },
-                    { name: '最低分', type: 'line', data: data.map(d => d.min_score), itemStyle: { color: '#F56C6C' } }
+                    { name: '平均分', type: 'bar', data: data.map(d => d.avg_score || 0), itemStyle: { color: '#409EFF' } },
+                    { name: '最高分', type: 'line', data: data.map(d => d.max_score), itemStyle: { color: '#67C23A' }, smooth: true },
+                    { name: '最低分', type: 'line', data: data.map(d => d.min_score), itemStyle: { color: '#F56C6C' }, smooth: true }
                 ]
             });
         };
-        const renderMajorStatsChart = (data) => {
-            const chart = echarts.init(document.getElementById('majorStatsChart'));
+
+        const renderClassRankingChart = (data) => {
+            const el = document.getElementById('majorStatsChart');
+            if (!el) return;
+            const chart = echarts.init(el);
             chart.setOption({
                 tooltip: { trigger: 'axis' },
-                xAxis: { type: 'category', data: data.map(d => d.major), axisLabel: { rotate: 30 } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: data.map(d => d.class_name), axisLabel: { rotate: 30 } },
                 yAxis: { type: 'value', min: 0, max: 100 },
-                series: [{ name: '平均分', type: 'bar', data: data.map(d => d.avg_score?.toFixed(1)), itemStyle: { color: '#67C23A' } }]
+                series: [{ 
+                    name: '平均分', 
+                    type: 'bar', 
+                    data: data.map(d => d.avg_score || 0), 
+                    itemStyle: { 
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: '#67C23A' },
+                            { offset: 1, color: '#95d475' }
+                        ]),
+                        borderRadius: [4, 4, 0, 0]
+                    } 
+                }]
             });
         };
 
-        // 成绩颜色
         const getScoreClass = (score) => {
             if (score >= 90) return 'score-excellent';
             if (score >= 80) return 'score-good';
@@ -344,6 +401,7 @@ const app = createApp({
         return {
             isLoggedIn, currentUser, activeMenu, loading, loginLoading, menuTitles,
             loginForm, loginRules, loginFormRef, handleLogin, handleLogout,
+            UserIcon, LockIcon,
             stats, topStudents, handleMenuSelect, getScoreClass,
             students, studentTotal, studentPage, studentSearch, studentDialogVisible, studentForm, studentRules, studentFormRef, majors,
             loadStudents, searchStudents, handleStudentPageChange, showStudentDialog, saveStudent, deleteStudent,
@@ -355,8 +413,14 @@ const app = createApp({
     }
 });
 
-app.use(ElementPlus);
-for (const [key, component] of Object.entries(ElementPlusIconsVue || {})) {
-    app.component(key, component);
+// 使用中文语言包
+app.use(ElementPlus, { locale: ElementPlusLocaleZhCn });
+
+// 注册图标
+if (typeof ElementPlusIconsVue !== 'undefined') {
+    for (var key in ElementPlusIconsVue) {
+        app.component(key, ElementPlusIconsVue[key]);
+    }
 }
+
 app.mount('#app');
