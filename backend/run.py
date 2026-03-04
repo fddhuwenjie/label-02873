@@ -8,6 +8,11 @@
     python run.py --debug      # 调试模式
 """
 import argparse
+from dotenv import load_dotenv
+
+# 加载 .env 文件中的环境变量
+load_dotenv()
+
 from app import create_app
 
 app = create_app()

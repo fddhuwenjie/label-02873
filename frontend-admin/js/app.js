@@ -1,4 +1,5 @@
-const API_BASE = 'http://localhost:5001/api';
+// Docker 部署时 nginx 会代理 /api 到后端；本地开发可改为 'http://localhost:5001/api'
+const API_BASE = '/api';
 
 const { createApp, ref, reactive, onMounted, nextTick, shallowRef } = Vue;
 
@@ -81,7 +82,10 @@ const app = createApp({
             score: [{ required: true, message: '请输入成绩', trigger: 'blur' }]
         };
 
-        const api = axios.create({ baseURL: API_BASE });
+        const api = axios.create({
+            baseURL: API_BASE,
+            timeout: 15000
+        });
         api.interceptors.request.use(config => {
             const token = localStorage.getItem('token');
             if (token) config.headers.Authorization = 'Bearer ' + token;
@@ -91,6 +95,11 @@ const app = createApp({
             res => res,
             err => {
                 if (err.response && err.response.status === 401) { handleLogout(); }
+                else if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
+                    ElementPlus.ElMessage.error('请求超时，请检查网络或后端服务是否正常');
+                } else if (err.message === 'Network Error' || !err.response) {
+                    ElementPlus.ElMessage.error('无法连接后端服务，请确认服务已启动');
+                }
                 return Promise.reject(err);
             }
         );
@@ -127,7 +136,12 @@ const app = createApp({
                     isLoggedIn.value = true;
                     await nextTick();
                     loadDashboard();
-                } catch (e) { handleLogout(); }
+                } catch (e) {
+                    handleLogout();
+                    if (e.code !== 'ECONNABORTED' && e.message !== 'Network Error') {
+                        ElementPlus.ElMessage.warning('登录已过期，请重新登录');
+                    }
+                }
             }
         };
 
@@ -141,6 +155,7 @@ const app = createApp({
         };
 
         const loadDashboard = async () => {
+            loading.value = true;
             try {
                 const [overview, dist, courseStats, ranking] = await Promise.all([
                     api.get('/statistics/overview'),
@@ -156,7 +171,12 @@ const app = createApp({
                 await nextTick();
                 renderGradeDistChart(dist.data.data);
                 renderCourseAvgChart(courseStats.data.data);
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                ElementPlus.ElMessage.error('加载数据失败');
+            } finally {
+                loading.value = false;
+            }
         };
 
         const renderGradeDistChart = (data) => {
@@ -336,6 +356,7 @@ const app = createApp({
 
         // 统计分析
         const loadStatistics = async () => {
+            loading.value = true;
             try {
                 const [courseStats, classRanking] = await Promise.all([
                     api.get('/statistics/course-statistics'),
@@ -344,7 +365,12 @@ const app = createApp({
                 await nextTick();
                 renderCourseStatsChart(courseStats.data.data);
                 renderClassRankingChart(classRanking.data.data);
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                ElementPlus.ElMessage.error('加载数据失败');
+            } finally {
+                loading.value = false;
+            }
         };
 
         const renderCourseStatsChart = (data) => {

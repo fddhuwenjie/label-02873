@@ -147,7 +147,7 @@ docker-compose logs -f backend
 ```
 
 部署成功后访问地址：
-- 前端界面：http://localhost:8080
+- 前端界面：http://localhost:8081
 - 后端 API：http://localhost:5001
 - 健康检查：http://localhost:5001/health
 
@@ -168,6 +168,10 @@ python -m pytest tests/ -v
 - MySQL 8.0
 
 ## 常见问题
+
+**Q: 页面一直 loading 或无法加载？**
+
+Docker 部署时，前端通过 nginx 代理 `/api` 到后端，无需跨域。请确保三个容器（mysql、backend、frontend）均正常运行：`docker ps`。若修改了前端代码，需重新构建：`docker-compose up --build -d`。
 
 **Q: 登录提示密码错误？**
 

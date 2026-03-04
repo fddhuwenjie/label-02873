@@ -118,7 +118,7 @@
 
                 <div class="content">
                     <!-- 首页仪表盘 -->
-                    <div v-show="activeMenu === 'dashboard'" class="dashboard">
+                    <div v-show="activeMenu === 'dashboard'" class="dashboard" v-loading="loading">
                         <div class="stat-cards">
                             <div class="stat-card blue">
                                 <div class="stat-icon">👨‍🎓</div>
@@ -260,7 +260,7 @@
                     </div>
 
                     <!-- 统计分析 -->
-                    <div v-show="activeMenu === 'statistics'">
+                    <div v-show="activeMenu === 'statistics'" v-loading="loading">
                         <div class="stats-container">
                             <div class="chart-container full-width">
                                 <h3>📊 各课程成绩统计</h3>
